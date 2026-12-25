@@ -1,7 +1,9 @@
 package com.wasmo.sql.testing
 
+import wasmo.sql.execute
+import wasmo.sql.sql
 import wit.wasmo.json.v0_1_0.JsonLiteral
-import wasmo.sql.SqlConnection
+import wit.wasmo.sql.v0_1_0.SqlConnection
 
 suspend fun SqlConnection.createTableKeyValues() {
   execute(
@@ -16,10 +18,13 @@ suspend fun SqlConnection.createTableKeyValues() {
 
 suspend fun SqlConnection.insertKeyValue(vararg keyValues: KeyValue) {
   for ((key, value) in keyValues) {
-    execute("""INSERT INTO KeyValues (key, value) VALUES ($1, $2)""") {
-      bindString(0, key)
-      bindJson(1, value)
-    }
+    execute(
+      """INSERT INTO KeyValues (key, value) VALUES ($1, $2)""",
+      listOf(
+        key.sql,
+        value.sql,
+      ),
+    )
   }
 }
 

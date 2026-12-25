@@ -14,6 +14,7 @@ kotlin {
   sourceSets {
     val jvmMain by getting {
       dependencies {
+        implementation(libs.brevity)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.serialization.core)
         implementation(libs.kotlinx.serialization.json)
@@ -28,7 +29,6 @@ kotlin {
         implementation(projects.os.server.calls.api)
         implementation(projects.os.server.computers.api)
         implementation(projects.os.server.db)
-        implementation(projects.os.server.downloader.real)
         implementation(projects.os.server.events.api)
         implementation(projects.os.server.identifiers)
         implementation(projects.os.server.installedapps.api)
@@ -36,6 +36,8 @@ kotlin {
         implementation(projects.os.server.okhttpclient)
         implementation(projects.os.server.payments.api)
         implementation(projects.os.server.sql.api)
+        implementation(projects.os.server.transfers.real)
+        implementation(projects.os.server.wasi.cli.api)
         implementation(projects.os.server.wasm.api)
         implementation(projects.platform.api)
         implementation(projects.platform.packaging)

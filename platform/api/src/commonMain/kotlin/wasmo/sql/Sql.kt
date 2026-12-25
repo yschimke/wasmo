@@ -1,46 +1,25 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package wasmo.sql
 
+import dev.wasmo.brevity.Stream
 import kotlin.time.Instant
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import okio.ByteString
-import okio.Closeable
 import wit.wasmo.json.v0_1_0.JsonLiteral
+import wit.wasmo.sql.v0_1_0.SqlConnection
+import wit.wasmo.sql.v0_1_0.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
 import wit.wasmo.sql.v0_1_0.SqlError as WitSqlError
+import wit.wasmo.sql.v0_1_0.SqlRow
+import wit.wasmo.sql.v0_1_0.SqlValue
 
-/**
- * Creates PostgreSQL databases and executes writes and reads on them.
- */
-interface SqlService : Closeable {
-  /**
-   * Connect to the named database, creating it if necessary. Use '""' for the application's
-   * default database.
-   */
-  suspend fun getOrCreate(name: String = ""): SqlDatabase
-}
+/** Returns the application's default database, creating it if necessary. */
+suspend fun SqlDatabaseFactory.get(): SqlDatabase = get("")
 
-/**
- * Closing a database cancels all in-flight calls.
- */
-interface SqlDatabase : Closeable {
-  suspend fun newConnection(): SqlConnection
-}
+suspend fun SqlConnection.execute(sql: String): ULong =
+  execute(sql, listOf())
 
-interface SqlConnection : Closeable {
-  /** Return the number of rows in an UPDATE, INSERT, or DELETE clause. */
-  suspend fun execute(
-    @Language("SQL") sql: String,
-    bindParameters: (SqlBinder.() -> Unit)? = null,
-  ): Long
-
-  /** Return the rows in a SELECT clause. */
-  suspend fun executeQuery(
-    @Language("SQL") sql: String,
-    bindParameters: (SqlBinder.() -> Unit)? = null,
-  ): RowIterator
-}
+suspend fun SqlConnection.executeQuery(sql: String): Stream.Receiver<SqlRow> =
+  executeQuery(sql, listOf())
 
 open class SqlException(
   val error: WitSqlError,
@@ -78,40 +57,46 @@ fun SqlError(
   routine = routine,
 )
 
-interface RowIterator : Closeable {
-  /** Returns null if there is no next row. */
-  suspend fun next(): SqlRow?
-}
+operator fun SqlRow.get(index: Int): SqlValue? = value[index]
 
-interface SqlRow {
-  fun getBool(index: Int): Boolean?
-  fun getS32(index: Int): Int?
-  fun getS64(index: Int): Long?
-  fun getF32(index: Int): Float?
-  fun getF64(index: Int): Double?
-  fun getInstant(index: Int): Instant?
-  fun getString(index: Int): String?
-  fun getBytes(index: Int): ByteString?
-  fun getUuid(index: Int): Uuid?
-  fun getJson(index: Int): JsonLiteral?
-}
+val SqlValue.bool: Boolean
+  get() = (this as SqlValue.Bool).value
+val SqlValue.s32: Int
+  get() = (this as SqlValue.S32).value
+val SqlValue.s64: Long
+  get() = (this as SqlValue.S64).value
+val SqlValue.f32: Float
+  get() = (this as SqlValue.F32).value
+val SqlValue.f64: Double
+  get() = (this as SqlValue.F64).value
+val SqlValue.instant: Instant
+  get() = (this as SqlValue.Instant).value
+val SqlValue.string: String
+  get() = (this as SqlValue.String).value
+val SqlValue.bytes: ByteString
+  get() = (this as SqlValue.Bytes).value
+val SqlValue.uuid: Uuid
+  get() = (this as SqlValue.Uuid).value
+val SqlValue.json: JsonLiteral
+  get() = JsonLiteral((this as SqlValue.Json).value.value)
 
-interface SqlBinder {
-  fun bindBool(index: Int, value: Boolean?)
-  fun bindS32(index: Int, value: Int?)
-  fun bindS64(index: Int, value: Long?)
-  fun bindF32(index: Int, value: Float?)
-  fun bindF64(index: Int, value: Double?)
-  fun bindInstant(index: Int, value: Instant?)
-  fun bindString(index: Int, value: String?)
-  fun bindBytes(index: Int, value: ByteString?)
-  fun bindUuid(index: Int, value: Uuid?)
-  fun bindJson(index: Int, value: JsonLiteral?)
-}
-
-/** We use `@Language` to get syntax highlighting for SQL in IntelliJ. */
-internal expect annotation class Language(
-  val value: String,
-  val prefix: String = "",
-  val suffix: String = "",
-)
+val Boolean.sql: SqlValue
+  get() = SqlValue.Bool(this)
+val Int.sql: SqlValue
+  get() = SqlValue.S32(this)
+val Long.sql: SqlValue
+  get() = SqlValue.S64(this)
+val Float.sql: SqlValue
+  get() = SqlValue.F32(this)
+val Double.sql: SqlValue
+  get() = SqlValue.F64(this)
+val Instant.sql: SqlValue
+  get() = SqlValue.Instant(this)
+val String.sql: SqlValue
+  get() = SqlValue.String(this)
+val ByteString.sql: SqlValue
+  get() = SqlValue.Bytes(this)
+val Uuid.sql: SqlValue
+  get() = SqlValue.Uuid(this)
+val JsonLiteral.sql: SqlValue
+  get() = SqlValue.Json(this)

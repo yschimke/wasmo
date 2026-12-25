@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -11,33 +12,35 @@ import kotlinx.serialization.json.jsonPrimitive
 import okio.ByteString.Companion.encodeUtf8
 import wasmo.app.FakePlatform
 import wasmo.http.HttpRequest
-import wasmo.sql.FakeSqlService
-import wasmo.sql.SqlDatabase
-import wasmo.sql.SqlService
+import wasmo.sql.FakeSqlDatabaseFactory
+import wasmo.sql.execute
+import wasmo.sql.get
 import wit.wasmo.http.v0_1_0.Header
+import wit.wasmo.sql.v0_1_0.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
 
 class AppServicesAppTest {
-  // FakeSqlService intentionally caches one handle. Keep it owned by the test fixture while the
+  // FakeSqlDatabaseFactory intentionally caches one handle. Keep it owned by the test fixture while the
   // production app exercises its per-request open/close lifecycle on borrowed handles.
-  private class BorrowedSql(private val sql: SqlService) : SqlService {
+  private class BorrowedSql(private val sql: SqlDatabaseFactory) : SqlDatabaseFactory {
     var opened = 0
     var closed = 0
 
-    override suspend fun getOrCreate(name: String): SqlDatabase {
-      val shared = sql.getOrCreate(name)
+    override suspend fun get(name: String): SqlDatabase {
+      val shared = sql.get(name)
       opened++
-      return object : SqlDatabase by shared {
+      return object : SqlDatabase() {
+        override suspend fun newConnection() = shared.newConnection()
+
         override fun close() {
           closed++
         }
       }
     }
-
-    override fun close() {}
   }
 
-  private suspend fun withApp(block: suspend (AppServicesApp, FakePlatform) -> Unit) {
-    FakeSqlService("wasmo_services_test").use { sql ->
+  private suspend fun TestScope.withApp(block: suspend (AppServicesApp, FakePlatform) -> Unit) {
+    FakeSqlDatabaseFactory("wasmo_services_test", this).use { sql ->
       val platform = FakePlatform(BorrowedSql(sql))
       val app = AppServicesApp.Factory().create(platform)
       // Deliberately don't call afterInstall: URL reinstalls don't reliably invoke an update hook.
@@ -87,7 +90,7 @@ class AppServicesAppTest {
   @Test
   fun closesEachInvocationDatabaseHandleIncludingRejectedRequests() = runTest {
     withApp { app, platform ->
-      val sql = platform.sqlService as BorrowedSql
+      val sql = platform.sqlDatabaseFactory as BorrowedSql
       assertEquals(0, sql.opened)
       app.afterInstall(0, 1)
       assertEquals(1, sql.opened)
@@ -102,7 +105,7 @@ class AppServicesAppTest {
   @Test
   fun differentAppInstallsKeepSettingsIsolated() = runTest {
     withApp { first, _ ->
-      FakeSqlService("wasmo_services_second_app_test").use { sql ->
+      FakeSqlDatabaseFactory("wasmo_services_second_app_test", this@runTest).use { sql ->
         val second = AppServicesApp.Factory().create(FakePlatform(BorrowedSql(sql)))
         assertEquals(204U, first.request("kv/setting", "PUT", "\"first-app\"").code)
         assertEquals("{}", second.request("kv").body.utf8())
@@ -166,7 +169,7 @@ class AppServicesAppTest {
   fun rejectsNewerSchemaEvenOnAnExistingInstance() = runTest {
     withApp { app, platform ->
       assertEquals(200U, app.request("kv").code)
-      platform.sqlService.getOrCreate().newConnection().use {
+      platform.sqlDatabaseFactory.get().newConnection().use {
         it.execute("UPDATE wasmo_services_schema SET version = 4")
       }
       assertEquals(503U, app.request("kv").code)

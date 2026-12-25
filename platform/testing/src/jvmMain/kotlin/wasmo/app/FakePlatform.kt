@@ -1,22 +1,65 @@
 package wasmo.app
 
-import com.wasmo.downloader.RealDownloader
+import com.wasmo.transfers.RealTransferService
 import wasmo.http.FakeHttpService
 import wasmo.jobqueue.FakeJobQueueFactory
 import wasmo.objectstore.FakeObjectStore
-import wasmo.sql.SqlService
 import wasmo.time.FakeClock
+import wit.wasi.cli.v0_3_0.Environment
+import wit.wasi.cli.v0_3_0.Stderr
+import wit.wasi.cli.v0_3_0.Stdin
+import wit.wasi.cli.v0_3_0.Stdout
+import wit.wasi.cli.v0_3_0.Types as CliTypes
+import wit.wasi.clocks.v0_3_0.MonotonicClock
+import wit.wasi.random.v0_3_0.Insecure
+import wit.wasi.random.v0_3_0.InsecureSeed
+import wit.wasi.random.v0_3_0.Random
+import wit.wasmo.contenttype.v0_1_0.Types as ContentTypeTypes
+import wit.wasmo.http.v0_1_0.HttpService
+import wit.wasmo.http.v0_1_0.Types as HttpTypes
+import wit.wasmo.jobs.v0_1_0.Types as JobsTypes
+import wit.wasmo.json.v0_1_0.Types as JsonTypes
+import wit.wasmo.objectstore.v0_1_0.Types as ObjectStoreTypes
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
+import wit.wasmo.sql.v0_1_0.Types as SqlTypes
+import wit.wasmo.transfers.v0_1_0.Types as TransferServiceTypes
+import wit.wasmo.uuid.v0_1_0.Types as UuidTypes
 
 class FakePlatform(
-  override val sqlService: SqlService,
-) : Platform {
-  override val clock = FakeClock()
+  override val sqlDatabaseFactory: SqlDatabaseFactory,
+) : OwnerServicesHost {
+  override val environment: Environment
+    get() = TODO("Not yet implemented")
+  override val stderr: Stderr
+    get() = TODO("Not yet implemented")
+  override val stdout: Stdout
+    get() = TODO("Not yet implemented")
+  override val stdin: Stdin
+    get() = TODO("Not yet implemented")
+  override val monotonicClock: MonotonicClock
+    get() = TODO("Not yet implemented")
+  override val systemClock = FakeClock()
+  override val insecureSeed: InsecureSeed
+    get() = TODO("Not yet implemented")
+  override val insecure: Insecure
+    get() = TODO("Not yet implemented")
+  override val random: Random
+    get() = TODO("Not yet implemented")
   override val httpService = FakeHttpService()
-  override var publicHttpsService: wasmo.http.HttpService? = null
+  override var publicHttpsService: HttpService? = null
   override var applicationUrl: String? = null
   var proxies: List<WebProxy> = listOf()
   override suspend fun webProxies() = proxies
   override val objectStore = FakeObjectStore()
-  override val downloader = RealDownloader(httpService, objectStore)
+  override val transferService = RealTransferService(httpService, objectStore)
   override val jobQueueFactory = FakeJobQueueFactory()
+  override val cliTypes = object : CliTypes {}
+  override val contentTypeTypes = object : ContentTypeTypes {}
+  override val httpTypes = object : HttpTypes {}
+  override val jobsTypes = object : JobsTypes {}
+  override val jsonTypes = object : JsonTypes {}
+  override val objectStoreTypes = object : ObjectStoreTypes {}
+  override val sqlTypes = object : SqlTypes {}
+  override val transfersTypes = object : TransferServiceTypes {}
+  override val uuidTypes = object : UuidTypes {}
 }

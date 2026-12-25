@@ -1,23 +1,17 @@
 package wasmo.app
 
 import kotlin.time.Clock
-import wasmo.downloader.Downloader
-import wasmo.http.HttpService
-import wasmo.jobs.JobQueue
-import wasmo.objectstore.ObjectStore
-import wasmo.sql.SqlService
+import wit.wasmo.http.v0_1_0.HttpService
+import wit.wasmo.jobs.v0_1_0.JobQueueFactory
+import wit.wasmo.objectstore.v0_1_0.ObjectStore
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
+import wit.wasmo.transfers.v0_1_0.TransferService
 
 interface Platform {
   val clock: Clock
   val httpService: HttpService
-  /** Bounded, redirect-free HTTPS to public Internet addresses. Null on older hosts. */
-  val publicHttpsService: HttpService? get() = null
-  /** Canonical installed app root URL from deployment configuration, never a forwarded Host. */
-  val applicationUrl: String? get() = null
-  /** Proxies the active release's manifest declares. Empty on older hosts. */
-  suspend fun webProxies(): List<WebProxy> = listOf()
   val objectStore: ObjectStore
-  val downloader: Downloader
-  val sqlService: SqlService
-  val jobQueueFactory: JobQueue.Factory
+  val transferService: TransferService
+  val sqlDatabaseFactory: SqlDatabaseFactory
+  val jobQueueFactory: JobQueueFactory
 }

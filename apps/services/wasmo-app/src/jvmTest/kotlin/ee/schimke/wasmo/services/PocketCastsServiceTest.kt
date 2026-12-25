@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -15,26 +16,31 @@ import wasmo.app.FakePlatform
 import wasmo.http.FakeHttpService
 import wasmo.http.HttpRequest
 import wasmo.http.HttpResponse
-import wasmo.sql.FakeSqlService
-import wasmo.sql.SqlDatabase
-import wasmo.sql.SqlService
+import wasmo.sql.FakeSqlDatabaseFactory
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.string
+import wasmox.sql.single
 import wit.wasmo.http.v0_1_0.Header
+import wit.wasmo.sql.v0_1_0.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
 
 class PocketCastsServiceTest {
   private val signIn = """{"email":"owner@example.test","password":"private-fixture-password"}"""
 
-  private class Fixture(sql: SqlService) {
+  private class Fixture(sql: SqlDatabaseFactory) {
     val platform =
       FakePlatform(
-        object : SqlService {
-          override suspend fun getOrCreate(name: String): SqlDatabase {
-            val shared = sql.getOrCreate(name)
-            return object : SqlDatabase by shared {
+        object : SqlDatabaseFactory {
+          override suspend fun get(name: String): SqlDatabase {
+            val shared = sql.get(name)
+            return object : SqlDatabase() {
+              override suspend fun newConnection() = shared.newConnection()
+
               override fun close() {}
             }
           }
-
-          override fun close() {}
         }
       )
     val sent = mutableListOf<wit.wasmo.http.v0_1_0.HttpRequest>()
@@ -102,8 +108,8 @@ class PocketCastsServiceTest {
       request.headers.firstOrNull { it.name == "Authorization" }?.value
   }
 
-  private suspend fun fixture(block: suspend (Fixture) -> Unit) {
-    FakeSqlService("wasmo_pocketcasts_test").use { block(Fixture(it)) }
+  private suspend fun TestScope.fixture(block: suspend (Fixture) -> Unit) {
+    FakeSqlDatabaseFactory("wasmo_pocketcasts_test", this).use { block(Fixture(it)) }
   }
 
   @Test
@@ -129,11 +135,9 @@ class PocketCastsServiceTest {
       assertEquals(null, f.sent.last().body)
 
       assertEquals("{}", f.request("kv").body.utf8())
-      f.platform.sqlService.getOrCreate().newConnection().use { connection ->
+      f.platform.sqlDatabaseFactory.get().newConnection().use { connection ->
         val sealed =
-          connection.executeQuery("SELECT sealed FROM wasmo_services_pocketcasts").use {
-            it.next()!!.getString(0)!!
-          }
+          connection.executeQuery("SELECT sealed FROM wasmo_services_pocketcasts").single { get(0)!!.string }
         assertFalse(sealed.contains("private-fixture"))
         assertFalse(sealed.contains("owner@example"))
       }
@@ -158,7 +162,7 @@ class PocketCastsServiceTest {
   fun expiredOrRejectedAccessTokensRefreshOnce() = runTest {
     fixture { f ->
       f.request("pocketcasts/session", "PUT", signIn)
-      f.platform.clock.now += 1.hours
+      f.platform.systemClock.now += 1.hours
       assertEquals(200U, f.call("/user/in_progress").code)
       assertEquals("Bearer private-fixture-access-2", f.bearer(f.sent.last()))
       assertTrue(f.sent[1].body!!.utf8().contains("private-fixture-refresh-0"))
@@ -177,7 +181,7 @@ class PocketCastsServiceTest {
   fun aRefusedRefreshSignsOutButAnOutageKeepsTheSession() = runTest {
     fixture { f ->
       f.request("pocketcasts/session", "PUT", signIn)
-      f.platform.clock.now += 1.hours
+      f.platform.systemClock.now += 1.hours
       f.refreshStatus = 503U
       assertEquals(502U, f.call("/user/in_progress").code)
       assertTrue(f.request("pocketcasts/session").body.utf8().contains("\"signedIn\":true"))
@@ -192,7 +196,7 @@ class PocketCastsServiceTest {
   fun anUpstreamErrorAfterARefreshKeepsTheRefreshedToken() = runTest {
     fixture { f ->
       f.request("pocketcasts/session", "PUT", signIn)
-      f.platform.clock.now += 1.hours
+      f.platform.systemClock.now += 1.hours
       f.callStatus = 500U
       assertEquals(502U, f.call("/user/in_progress").code)
       f.callStatus = 200U

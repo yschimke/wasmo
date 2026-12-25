@@ -16,8 +16,11 @@ import com.wasmo.identifiers.AppSlug
 import com.wasmo.identifiers.ComputerSlug
 import com.wasmo.identifiers.InstalledAppId
 import com.wasmo.identifiers.OsScope
+import dev.wasmo.brevity.ExecutorHostThread
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import wasmo.access.Caller
 import wasmo.access.ComputerAccess
 import wasmox.sql.SqlTransaction
@@ -135,7 +138,12 @@ class RealInstalledAppStore(
       installedApp = installedApp,
       installedAppRelease = installedAppRelease,
     )
+    val hostThread = ExecutorHostThread(
+      name = "${installedApp.slug}-$computerSlug}",
+    )
     val graph = installedAppServiceGraphFactory.create(
+      scope = CoroutineScope(EmptyCoroutineContext),
+      hostThread = hostThread,
       computerSlug = computerSlug,
       installedApp = installedApp,
       appManifestLoader = appManifestLoader,

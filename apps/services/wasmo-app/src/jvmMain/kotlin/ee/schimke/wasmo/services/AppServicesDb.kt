@@ -3,8 +3,18 @@ package ee.schimke.wasmo.services
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import wasmo.sql.SqlConnection
-import wasmo.sql.SqlDatabase
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.s32
+import wasmo.sql.s64
+import wasmo.sql.sql
+import wasmo.sql.string
+import wasmox.sql.list
+import wasmox.sql.single
+import wasmox.sql.singleOrNull
+import wit.wasmo.sql.v0_1_0.SqlConnection
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 /** Per-install PostgreSQL storage, including the idempotent update simulation. */
 internal class AppServicesDb(private val database: SqlDatabase) {
@@ -19,9 +29,7 @@ internal class AppServicesDb(private val database: SqlDatabase) {
     val version =
       connection
         .executeQuery("SELECT version FROM wasmo_services_schema WHERE singleton = 1 FOR UPDATE")
-        .use {
-          checkNotNull(it.next()).getS32(0)!!
-        }
+        .single { get(0)!!.s32 }
     if (version > 3) throw NewerSchema()
     if (version == 0) {
       connection.execute(
@@ -47,14 +55,11 @@ internal class AppServicesDb(private val database: SqlDatabase) {
 
   suspend fun read(): JsonObject =
     database.newConnection().use { connection ->
-      val values = linkedMapOf<String, JsonElement>()
-      connection.executeQuery("SELECT key, value FROM wasmo_services_kv ORDER BY key").use { rows ->
-        while (true) {
-          val row = rows.next() ?: break
-          values[row.getString(0)!!] = Json.parseToJsonElement(row.getString(1)!!)
+      val rows =
+        connection.executeQuery("SELECT key, value FROM wasmo_services_kv ORDER BY key").list {
+          get(0)!!.string to Json.parseToJsonElement(get(1)!!.string)
         }
-      }
-      JsonObject(values)
+      JsonObject(rows.toMap())
     }
 
   suspend fun put(key: String, value: JsonElement) = transaction { connection ->
@@ -64,43 +69,42 @@ internal class AppServicesDb(private val database: SqlDatabase) {
     val otherBytes =
       connection
         .executeQuery(
-          "SELECT COALESCE(SUM(octet_length(key) + octet_length(value)), 0)::BIGINT FROM wasmo_services_kv WHERE key <> $1"
-        ) {
-          bindString(0, key)
-        }
-        .use { it.next()!!.getS64(0)!! }
+          "SELECT COALESCE(SUM(octet_length(key) + octet_length(value)), 0)::BIGINT FROM wasmo_services_kv WHERE key <> $1",
+          listOf(key.sql),
+        )
+        .single { get(0)!!.s64 }
     if (otherBytes + key.toByteArray().size + serialized.toByteArray().size > TOTAL_BYTES)
       throw StorageLimit()
     connection.execute(
-      "INSERT INTO wasmo_services_kv (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    ) {
-      bindString(0, key)
-      bindString(1, serialized)
-    }
+      "INSERT INTO wasmo_services_kv (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+      listOf(key.sql, serialized.sql),
+    )
   }
 
   /** Bootstrap once, atomically: concurrent devices cannot overwrite an existing install. */
   suspend fun importIfEmpty(values: JsonObject) = transaction { connection ->
     connection.execute("LOCK TABLE wasmo_services_kv IN EXCLUSIVE MODE")
-    val exists =
-      connection.executeQuery("SELECT key FROM wasmo_services_kv LIMIT 1").use { it.next() != null }
-    if (exists) throw AlreadyInitialized()
+    val existing =
+      connection.executeQuery("SELECT key FROM wasmo_services_kv LIMIT 1").singleOrNull {
+        get(0)!!.string
+      }
+    if (existing != null) throw AlreadyInitialized()
     val bytes =
       values.entries.sumOf { (key, value) ->
         key.toByteArray().size + value.toString().toByteArray().size
       }
     if (bytes > TOTAL_BYTES) throw StorageLimit()
     for ((key, value) in values) {
-      connection.execute("INSERT INTO wasmo_services_kv (key, value) VALUES ($1, $2)") {
-        bindString(0, key)
-        bindString(1, value.toString())
-      }
+      connection.execute(
+        "INSERT INTO wasmo_services_kv (key, value) VALUES ($1, $2)",
+        listOf(key.sql, value.toString().sql),
+      )
     }
   }
 
   suspend fun delete(key: String) =
     database.newConnection().use { connection ->
-      connection.execute("DELETE FROM wasmo_services_kv WHERE key = $1") { bindString(0, key) }
+      connection.execute("DELETE FROM wasmo_services_kv WHERE key = $1", listOf(key.sql))
     }
 
   internal suspend fun <T> transaction(block: suspend (SqlConnection) -> T): T =

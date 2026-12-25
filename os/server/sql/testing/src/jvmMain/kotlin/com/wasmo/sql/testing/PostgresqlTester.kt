@@ -7,7 +7,8 @@ import com.wasmo.sql.PostgresqlClient
 import com.wasmo.sql.RealOsDatabaseInitializer
 import com.wasmo.sql.VertxRowMetadataHack
 import com.wasmo.sql.asSqlDatabase
-import wasmo.sql.SqlDatabase
+import dev.wasmo.brevity.testing.TestHostThread
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 class PostgresqlTester : CoroutineTestInterceptor {
   private var run: Run? = null
@@ -35,7 +36,10 @@ class PostgresqlTester : CoroutineTestInterceptor {
     postgresqlClientFactory.connect(postgresqlConfig.os).use { client ->
       run = Run(
         client = client,
-        sqlDatabase = client.asSqlDatabase(),
+        sqlDatabase = client.asSqlDatabase(
+          coroutineScope = testFunction.scope,
+          dispatcher = context(testFunction.scope) { TestHostThread().dispatcher },
+        ),
       )
       try {
         testFunction.invoke()

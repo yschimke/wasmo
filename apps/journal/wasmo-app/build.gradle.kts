@@ -22,6 +22,8 @@ kotlin {
   sourceSets {
     val jvmMain by getting {
       dependencies {
+        implementation(libs.brevity)
+        implementation(libs.brevity.testing)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.html)
         implementation(libs.kotlinx.serialization.json)

@@ -23,6 +23,11 @@ import wasmo.http.FakeHttpService
 import wasmo.http.HttpResponse
 import wasmo.objectstore.GetObjectRequest
 import wasmo.objectstore.PutObjectRequest
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.string
+import wasmox.sql.single
 
 class InstallAppRpcTest {
   @InterceptTest
@@ -78,9 +83,9 @@ class InstallAppRpcTest {
     val computer = tester.newClient().createComputer()
     val installed = computer.installApp(app)
     tester.eventListener.receive<AfterInstallEvent>()
-    val platform = (installed.load() as RecipesApp).platform
+    val platform = (installed.load() as RecipesApp).host
     platform.objectStore.put(PutObjectRequest("settings.json", "saved settings".encodeUtf8()))
-    platform.sqlService.getOrCreate().newConnection().use { connection ->
+    platform.sqlDatabaseFactory.get().newConnection().use { connection ->
       connection.execute("CREATE TABLE SavedSettings (value TEXT)")
       connection.execute("INSERT INTO SavedSettings VALUES ('saved settings')")
     }
@@ -99,13 +104,13 @@ class InstallAppRpcTest {
     )
     assertThat(computer.homePage().computerSnapshot!!.apps.count { it.slug == app.slug })
       .isEqualTo(1)
-    val updatedPlatform = (reinstalled.load() as RecipesApp).platform
+    val updatedPlatform = (reinstalled.load() as RecipesApp).host
     assertThat(updatedPlatform.objectStore.get(GetObjectRequest("settings.json")).value)
       .isEqualTo("saved settings".encodeUtf8())
-    updatedPlatform.sqlService.getOrCreate().newConnection().use { connection ->
-      connection.executeQuery("SELECT value FROM SavedSettings").use { rows ->
-        assertThat(rows.next()!!.getString(0)).isEqualTo("saved settings")
-      }
+    updatedPlatform.sqlDatabaseFactory.get().newConnection().use { connection ->
+      connection.executeQuery("SELECT value FROM SavedSettings").single {
+          assertThat(get(0)!!.string).isEqualTo("saved settings")
+        }
     }
   }
 

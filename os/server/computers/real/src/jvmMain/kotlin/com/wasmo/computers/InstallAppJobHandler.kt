@@ -16,8 +16,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
-import wasmo.sql.SqlDatabase
 import wasmox.sql.transaction
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 @Inject
 @SingleIn(OsScope::class)
@@ -87,7 +87,7 @@ class InstallAppJobHandler(
           expectedVersion = installedApp.version,
           id = installedApp.id,
         )
-        require(rowCount == 1L)
+        require(rowCount == 1UL)
       }
 
       // The new release is active, so older resource copies are unreachable; keep storage flat.

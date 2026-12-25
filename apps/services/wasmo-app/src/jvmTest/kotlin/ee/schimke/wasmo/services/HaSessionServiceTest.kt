@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -18,10 +19,15 @@ import wasmo.app.FakePlatform
 import wasmo.http.FakeHttpService
 import wasmo.http.HttpRequest
 import wasmo.http.HttpResponse
-import wasmo.sql.FakeSqlService
-import wasmo.sql.SqlDatabase
-import wasmo.sql.SqlService
+import wasmo.sql.FakeSqlDatabaseFactory
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.string
+import wasmox.sql.single
 import wit.wasmo.http.v0_1_0.Header
+import wit.wasmo.sql.v0_1_0.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
 
 class HaSessionServiceTest {
   private val keys =
@@ -29,18 +35,18 @@ class HaSessionServiceTest {
   private val input =
     """{"hassUrl":"https://ha.example.test","clientId":"https://terrazzo-owner.example/","refreshToken":"private-fixture-refresh"}"""
 
-  private class Fixture(sql: SqlService) {
+  private class Fixture(sql: SqlDatabaseFactory) {
     val platform =
       FakePlatform(
-        object : SqlService {
-          override suspend fun getOrCreate(name: String): SqlDatabase {
-            val shared = sql.getOrCreate(name)
-            return object : SqlDatabase by shared {
+        object : SqlDatabaseFactory {
+          override suspend fun get(name: String): SqlDatabase {
+            val shared = sql.get(name)
+            return object : SqlDatabase() {
+              override suspend fun newConnection() = shared.newConnection()
+
               override fun close() {}
             }
           }
-
-          override fun close() {}
         }
       )
     var refreshes = 0
@@ -99,8 +105,8 @@ class HaSessionServiceTest {
         .content
   }
 
-  private suspend fun fixture(block: suspend (Fixture) -> Unit) {
-    FakeSqlService("wasmo_ha_sessions_test").use { block(Fixture(it)) }
+  private suspend fun TestScope.fixture(block: suspend (Fixture) -> Unit) {
+    FakeSqlDatabaseFactory("wasmo_ha_sessions_test", this).use { block(Fixture(it)) }
   }
 
   @Test
@@ -117,15 +123,13 @@ class HaSessionServiceTest {
       assertTrue(token.body.utf8().contains("private-fixture-access"))
       assertFalse(token.body.utf8().contains("private-fixture-refresh"))
       assertEquals(1, f.refreshes)
-      f.platform.sqlService.getOrCreate().newConnection().use { connection ->
+      f.platform.sqlDatabaseFactory.get().newConnection().use { connection ->
         val sealed =
-          connection.executeQuery("SELECT sealed FROM wasmo_services_ha").use {
-            it.next()!!.getString(0)!!
-          }
+          connection.executeQuery("SELECT sealed FROM wasmo_services_ha").single { get(0)!!.string }
         assertFalse(sealed.contains("private-fixture"))
         assertFalse(sealed.contains("ha.example"))
       }
-      f.platform.clock.now += 1.hours
+      f.platform.systemClock.now += 1.hours
       assertEquals(200U, f.request("ha/token", "POST", """{"sessionId":"$id"}""").code)
       assertEquals(2, f.refreshes)
       assertTrue(f.request("capabilities").body.utf8().contains("\"publish\":false"))
@@ -161,7 +165,7 @@ class HaSessionServiceTest {
       assertEquals(502U, f.request("ha/session", "DELETE", """{"sessionId":"$id"}""").code)
       assertEquals(id, f.id())
       f.status = 400U
-      f.platform.clock.now += 1.hours
+      f.platform.systemClock.now += 1.hours
       assertEquals(401U, f.request("ha/token", "POST", """{"sessionId":"$id"}""").code)
       assertNotEquals(id, f.id())
       assertTrue(f.request("ha/session").body.utf8().contains("\"signedIn\":false"))
@@ -249,7 +253,7 @@ class HaSessionServiceTest {
     fixture { f ->
       f.request("ha/session", "PUT", input)
       val id = f.id()
-      f.platform.clock.now += 1.hours
+      f.platform.systemClock.now += 1.hours
       val responses =
         (1..4).map { async { f.request("ha/token", "POST", """{"sessionId":"$id"}""") } }.awaitAll()
       assertTrue(responses.all { it.code == 200U })

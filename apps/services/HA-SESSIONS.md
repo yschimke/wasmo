@@ -53,8 +53,8 @@ within 3 s answers 503 `busy` and can be retried.
 
 ## Public HTTPS boundary
 
-The existing `Platform.httpService` follows redirects and is retained for compatibility. The new
-optional `Platform.publicHttpsService` uses an independent client: HTTPS only, no URL userinfo,
+The existing `Wasmo.Host.httpService` follows redirects and is retained for compatibility. The new
+optional `OwnerServicesHost.publicHttpsService` uses an independent client: HTTPS only, no URL userinfo,
 no redirects/retries/proxies/cookies, a 10-second call deadline, a 64 KiB request bound and a 2 MiB response bound (raised from 64 KiB
 for [Pocket Casts](POCKET-CASTS.md) lists).
 Its DNS hook rejects every response containing private, loopback, link-local, shared, multicast,

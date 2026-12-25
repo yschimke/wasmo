@@ -22,6 +22,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.ByteString.Companion.encodeUtf8
 import wasmo.objectstore.GetObjectRequest
 import wasmo.objectstore.PutObjectRequest
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.string
+import wasmox.sql.single
 import wasmox.sql.transaction
 import wit.wasmo.http.v0_1_0.Header
 
@@ -170,9 +175,9 @@ class RemoveAppTest {
     val client = tester.newClient()
     val computer = client.createComputer()
     val installed = computer.installApp(app)
-    val platform = (installed.load() as RecipesApp).platform
+    val platform = (installed.load() as RecipesApp).host
     platform.objectStore.put(PutObjectRequest("settings.json", "saved".encodeUtf8()))
-    platform.sqlService.getOrCreate().newConnection().use { connection ->
+    platform.sqlDatabaseFactory.get().newConnection().use { connection ->
       connection.execute("CREATE TABLE SavedSettings (value TEXT)")
       connection.execute("INSERT INTO SavedSettings VALUES ('saved')")
     }
@@ -186,12 +191,12 @@ class RemoveAppTest {
     repeat(2) {
       client.call().removeApp(computer.slug, RemoveAppRequest(app.slug))
       val reinstalled = computer.installApp(app)
-      val restored = (reinstalled.load() as RecipesApp).platform
+      val restored = (reinstalled.load() as RecipesApp).host
       assertThat(restored.objectStore.get(GetObjectRequest("settings.json")).value)
         .isEqualTo("saved".encodeUtf8())
-      restored.sqlService.getOrCreate().newConnection().use { connection ->
-        connection.executeQuery("SELECT value FROM SavedSettings").use { rows ->
-          assertThat(rows.next()!!.getString(0)).isEqualTo("saved")
+      restored.sqlDatabaseFactory.get().newConnection().use { connection ->
+        connection.executeQuery("SELECT value FROM SavedSettings").single {
+          assertThat(get(0)!!.string).isEqualTo("saved")
         }
       }
       tester.wasmoDb.transaction {

@@ -31,9 +31,12 @@ import com.wasmo.sendemail.postmark.PostmarkBindings
 import com.wasmo.sendemail.postmark.PostmarkCredentials
 import com.wasmo.sql.AppDatabaseSecret
 import com.wasmo.sql.ProvisioningDb
-import com.wasmo.sql.SqlServiceBindings
+import com.wasmo.sql.SqlBindings
 import com.wasmo.sql.WasmoPostgresqlConfig
 import com.wasmo.usernames.UsernameBindings
+import com.wasmo.wasi.cli.WasiCliBindings
+import com.wasmo.wasi.clocks.WasiClockBindings
+import com.wasmo.wasi.random.WasiRandomBindings
 import com.wasmo.website.WebsiteBindings
 import com.wasmo.wiring.ObjectStoreBindings
 import com.wasmo.wiring.ServiceBindings
@@ -41,7 +44,7 @@ import com.wasmo.wiring.WasmoService
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import io.ktor.server.engine.EmbeddedServer
-import wasmo.sql.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 @DependencyGraph(
   scope = OsScope::class,
@@ -64,8 +67,11 @@ import wasmo.sql.SqlDatabase
     PostmarkBindings::class,
     S3ObjectStoreBindings::class,
     ServiceBindings::class,
-    SqlServiceBindings::class,
+    SqlBindings::class,
     UsernameBindings::class,
+    WasiCliBindings::class,
+    WasiClockBindings::class,
+    WasiRandomBindings::class,
     WebsiteBindings::class,
   ],
 )
