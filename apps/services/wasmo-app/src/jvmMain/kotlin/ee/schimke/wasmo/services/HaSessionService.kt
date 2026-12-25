@@ -3,7 +3,6 @@ package ee.schimke.wasmo.services
 import java.net.URI
 import java.net.URLEncoder
 import java.util.UUID
-import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -15,18 +14,26 @@ import kotlinx.serialization.json.put
 import okio.ByteString.Companion.encodeUtf8
 import wasmo.http.HttpRequest
 import wasmo.http.HttpResponse
-import wasmo.http.HttpService
-import wasmo.sql.SqlConnection
+import wasmo.sql.bool
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.sql
+import wasmo.sql.string
+import wasmox.sql.single
+import wit.wasi.clocks.v0_3_0.SystemClock
 import wit.wasmo.http.v0_1_0.Header
 import wit.wasmo.http.v0_1_0.HttpRequest as Request
 import wit.wasmo.http.v0_1_0.HttpResponse as Response
+import wit.wasmo.http.v0_1_0.HttpService
+import wit.wasmo.sql.v0_1_0.SqlConnection
 
 /** Private per-install HA custody. No object store, public route, arbitrary proxy or HA states. */
 internal class HaSessionService(
   private val db: AppServicesDb,
   private val keys: SessionKeys,
   private val http: HttpService,
-  private val clock: Clock,
+  private val clock: SystemClock,
   private val applicationUrl: String,
 ) {
   /**
@@ -166,10 +173,7 @@ internal class HaSessionService(
       .executeQuery(
         "SELECT initialized, session_id, sealed, current_database()::TEXT FROM wasmo_services_ha WHERE singleton = 1 FOR UPDATE"
       )
-      .use {
-        val row = it.next()!!
-        Stored(row.getBool(0)!!, row.getString(1)!!, row.getString(2), row.getString(3)!!)
-      }
+      .single { Stored(get(0)!!.bool, get(1)!!.string, get(2)?.string, get(3)!!.string) }
   }
 
   private fun Stored.open(): JsonObject? =
@@ -252,11 +256,9 @@ internal class HaSessionService(
 
   private suspend fun save(connection: SqlConnection, id: String, sealed: String?) {
     connection.execute(
-      "UPDATE wasmo_services_ha SET initialized = TRUE, session_id = $1, sealed = $2 WHERE singleton = 1"
-    ) {
-      bindString(0, id)
-      bindString(1, sealed)
-    }
+      "UPDATE wasmo_services_ha SET initialized = TRUE, session_id = $1, sealed = $2 WHERE singleton = 1",
+      listOf(id.sql, sealed?.sql),
+    )
   }
 
   private fun JsonObject.string(key: String): String =

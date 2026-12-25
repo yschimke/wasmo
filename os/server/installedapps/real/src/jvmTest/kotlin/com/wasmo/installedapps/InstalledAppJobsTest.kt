@@ -11,6 +11,7 @@ import com.wasmo.testing.service.ServiceTester
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.encodeUtf8
+import wit.wasmo.jobs.v0_1_0.Job
 
 class InstalledAppJobsTest {
   @InterceptTest val tester = ServiceTester()
@@ -23,10 +24,10 @@ class InstalledAppJobsTest {
     val computer = client.createComputer()
     val installedApp = computer.installApp(app)
     val recipesApp = installedApp.load() as RecipesApp
-    val jobQueue = recipesApp.platform.jobQueueFactory.get("shopping-list")
+    val jobQueue = recipesApp.host.jobQueueFactory.get("shopping-list")
     client.call().removeApp(computer.slug, RemoveAppRequest(app.slug))
 
-    jobQueue.enqueue("flour".encodeUtf8())
+    jobQueue.enqueue(Job("flour".encodeUtf8()), null)
     tester.eventListener.awaitIdle()
 
     assertThat(tester.eventListener.receiveAll().filterIsInstance<HandleJobEvent>()).isEmpty()
@@ -41,8 +42,8 @@ class InstalledAppJobsTest {
     val computer = client.createComputer()
     val installedApp = computer.installApp(publishedApp = app)
     val recipesApp = installedApp.load() as RecipesApp
-    val jobQueue = recipesApp.platform.jobQueueFactory.get("shopping-list")
-    jobQueue.enqueue("flour".encodeUtf8())
+    val jobQueue = recipesApp.host.jobQueueFactory.get("shopping-list")
+    jobQueue.enqueue(Job("flour".encodeUtf8()), null)
 
     assertThat(tester.eventListener.receive<HandleJobEvent>())
       .isEqualTo(

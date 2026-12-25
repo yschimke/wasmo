@@ -8,8 +8,8 @@ import com.wasmo.identifiers.UsernameSlug
 import com.wasmo.passwords.PasswordStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import wasmo.sql.SqlDatabase
 import wasmox.sql.transaction
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 /**
  * Sets a password on the bootstrapped `admin` account at startup when `WASMO_ADMIN_PASSWORD` is

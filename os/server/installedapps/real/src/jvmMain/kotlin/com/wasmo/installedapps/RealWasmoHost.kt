@@ -1,0 +1,92 @@
+package com.wasmo.installedapps
+
+import com.wasmo.http.PublicHttpsHttpService
+import com.wasmo.identifiers.AppSlug
+import com.wasmo.identifiers.ComputerSlug
+import com.wasmo.identifiers.Deployment
+import com.wasmo.identifiers.ForInstalledApp
+import com.wasmo.identifiers.InstalledAppScope
+import com.wasmo.wasi.cli.WasiCliService
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import okio.sink
+import wasmo.app.OwnerServicesHost
+import wasmo.app.WebProxy
+import wit.wasi.cli.v0_3_0.Environment
+import wit.wasi.cli.v0_3_0.Stderr
+import wit.wasi.cli.v0_3_0.Stdin
+import wit.wasi.cli.v0_3_0.Stdout
+import wit.wasi.cli.v0_3_0.Types as CliTypes
+import wit.wasi.clocks.v0_3_0.MonotonicClock
+import wit.wasi.clocks.v0_3_0.SystemClock
+import wit.wasi.random.v0_3_0.Insecure
+import wit.wasi.random.v0_3_0.InsecureSeed
+import wit.wasi.random.v0_3_0.Random
+import wit.wasmo.contenttype.v0_1_0.Types as ContentTypeTypes
+import wit.wasmo.http.v0_1_0.HttpService
+import wit.wasmo.http.v0_1_0.Types as HttpTypes
+import wit.wasmo.jobs.v0_1_0.JobQueueFactory
+import wit.wasmo.jobs.v0_1_0.Types as JobsTypes
+import wit.wasmo.json.v0_1_0.Types as JsonTypes
+import wit.wasmo.objectstore.v0_1_0.ObjectStore
+import wit.wasmo.objectstore.v0_1_0.Types as ObjectStoreTypes
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
+import wit.wasmo.sql.v0_1_0.Types as SqlTypes
+import wit.wasmo.transfers.v0_1_0.TransferService
+import wit.wasmo.transfers.v0_1_0.Types as TransferServiceTypes
+import wit.wasmo.uuid.v0_1_0.Types as UuidTypes
+
+@Inject
+@SingleIn(InstalledAppScope::class)
+class RealWasmoHost(
+  @ForInstalledApp private val scope: CoroutineScope,
+  private val wasiService: WasiCliService,
+  override val environment: Environment,
+  override val systemClock: SystemClock,
+  override val monotonicClock: MonotonicClock,
+  override val random: Random,
+  override val insecure: Insecure,
+  override val insecureSeed: InsecureSeed,
+  @ForInstalledApp override val httpService: HttpService,
+  @ForInstalledApp override val objectStore: ObjectStore,
+  @ForInstalledApp override val transferService: TransferService,
+  @ForInstalledApp override val sqlDatabaseFactory: SqlDatabaseFactory,
+  @ForInstalledApp override val jobQueueFactory: JobQueueFactory,
+  override val publicHttpsService: PublicHttpsHttpService,
+  deployment: Deployment,
+  appSlug: AppSlug,
+  computerSlug: ComputerSlug,
+  private val appManifestLoader: AppManifestLoader,
+) : OwnerServicesHost {
+  override val applicationUrl: String = deployment.baseUrl.newBuilder()
+    .host("$appSlug-$computerSlug.${deployment.baseUrl.host}")
+    .encodedPath("/").query(null).fragment(null).build().toString()
+
+  override suspend fun webProxies(): List<WebProxy> =
+    appManifestLoader.load().proxy.map { proxy ->
+      WebProxy(
+        name = proxy.name,
+        origin = proxy.origin,
+        requestHeaders = proxy.request_headers,
+        routes = proxy.route.map { WebProxy.Route(it.method, it.path) },
+      )
+    }
+
+  override val stderr: Stderr
+    get() = wasiService.stderr(scope, System.err.sink())
+  override val stdout: Stdout
+    get() = wasiService.stdout(scope, System.out.sink())
+  override val stdin: Stdin
+    get() = wasiService.stdin(scope)
+
+  override val cliTypes = object : CliTypes {}
+  override val contentTypeTypes = object : ContentTypeTypes {}
+  override val httpTypes = object : HttpTypes {}
+  override val jobsTypes = object : JobsTypes {}
+  override val jsonTypes = object : JsonTypes {}
+  override val objectStoreTypes = object : ObjectStoreTypes {}
+  override val sqlTypes = object : SqlTypes {}
+  override val transfersTypes = object : TransferServiceTypes {}
+  override val uuidTypes = object : UuidTypes {}
+}

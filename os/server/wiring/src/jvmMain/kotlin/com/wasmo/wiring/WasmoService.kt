@@ -11,8 +11,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.server.engine.EmbeddedServer
 import kotlinx.coroutines.CoroutineScope
-import wasmo.sql.SqlDatabase
 import wasmox.sql.transaction
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 @Inject
 @SingleIn(OsScope::class)
@@ -25,17 +25,18 @@ class WasmoService(
   private val wasmoDb: SqlDatabase,
 ) {
   context(scope: CoroutineScope)
-  suspend fun start() {
+  suspend fun run(beforeServing: suspend () -> Unit = {}) {
     postgresqlOperator.await()
 
     // AbsurdOsJobProcessor from jobProcessor.start() depends on this already having run.
     wasmoDb.transaction {
       migrator.ensureSchemaVersion()
     }
+    beforeServing()
     actionRouter.createRoutes()
     jobProcessor.start()
 
-    // don't permanently block the calling thread
-    server.start(wait = false)
+    // Suspend until the service exits.
+    server.startSuspend(wait = true)
   }
 }

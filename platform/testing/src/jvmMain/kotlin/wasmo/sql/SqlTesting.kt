@@ -6,14 +6,19 @@ import com.wasmo.sql.RealOsDatabaseInitializer
 import com.wasmo.sql.VertxRowMetadataHack
 import com.wasmo.sql.WasmoPostgresqlConfig
 import com.wasmo.sql.asSqlDatabase
+import dev.wasmo.brevity.testing.TestHostThread
+import kotlinx.coroutines.test.TestScope
+import wit.wasmo.sql.v0_1_0.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
 
-class FakeSqlService(
+class FakeSqlDatabaseFactory(
   val databaseName: String,
-) : SqlService {
-  /** Cached instance so [getOrCreate] is idempotent. */
+  val testScope: TestScope,
+) : SqlDatabaseFactory, AutoCloseable {
+  /** Cached instance so [get] is idempotent. */
   private var sqlDatabase: SqlDatabase? = null
 
-  override suspend fun getOrCreate(name: String): SqlDatabase {
+  override suspend fun get(name: String): SqlDatabase {
     require(name.isEmpty()) { "unexpected database name: $name" }
 
     val existing = sqlDatabase
@@ -43,7 +48,10 @@ class FakeSqlService(
     val client = clientFactory
       .connect(config.os)
 
-    val result = client.asSqlDatabase()
+    val result = client.asSqlDatabase(
+      coroutineScope = testScope,
+      dispatcher = context(testScope) { TestHostThread().dispatcher },
+    )
     sqlDatabase = result
     return result
   }

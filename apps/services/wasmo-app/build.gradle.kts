@@ -13,8 +13,10 @@ kotlin {
     val jvmMain by getting {
       dependencies {
         implementation(libs.kotlinx.serialization.json)
+        implementation(libs.brevity)
         implementation(libs.okio)
         implementation(projects.platform.api)
+        implementation(projects.wasmox.wasmoxSql)
       }
     }
     val jvmTest by getting {

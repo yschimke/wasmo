@@ -14,9 +14,9 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import okhttp3.HttpUrl
-import wasmo.app.WasmoApp
-import wasmo.sql.SqlDatabase
 import wasmox.sql.transaction
+import wit.wasmo.platform.v0_1_0.Wasmo
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 /**
  * Tests an app installed on a specific computer.
@@ -41,9 +41,9 @@ class InstalledAppTester private constructor(
   val iconUrl: HttpUrl
     get() = url.resolve("/maskable-icon.svg")!!
 
-  suspend fun load(): WasmoApp {
+  suspend fun load(): Wasmo.Guest {
     val installedAppService = installedAppService()
-    return appLoader.load(installedAppService.platform, publishedApp.slug)
+    return appLoader.load(installedAppService.host, publishedApp.slug)
       ?: error("failed to load ${installedAppService.slug}")
   }
 

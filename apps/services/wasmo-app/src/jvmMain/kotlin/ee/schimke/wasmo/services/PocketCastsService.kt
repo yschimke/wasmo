@@ -1,7 +1,6 @@
 package ee.schimke.wasmo.services
 
 import java.io.IOException
-import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -13,11 +12,18 @@ import kotlinx.serialization.json.put
 import okio.ByteString.Companion.encodeUtf8
 import wasmo.http.HttpRequest
 import wasmo.http.HttpResponse
-import wasmo.http.HttpService
-import wasmo.sql.SqlConnection
+import wasmo.sql.execute
+import wasmo.sql.executeQuery
+import wasmo.sql.get
+import wasmo.sql.sql
+import wasmo.sql.string
+import wasmox.sql.single
+import wit.wasi.clocks.v0_3_0.SystemClock
 import wit.wasmo.http.v0_1_0.Header
 import wit.wasmo.http.v0_1_0.HttpRequest as Request
 import wit.wasmo.http.v0_1_0.HttpResponse as Response
+import wit.wasmo.http.v0_1_0.HttpService
+import wit.wasmo.sql.v0_1_0.SqlConnection
 
 /**
  * Private per-install Pocket Casts custody for apps whose browser build can't call Pocket Casts:
@@ -29,7 +35,7 @@ internal class PocketCastsService(
   private val db: AppServicesDb,
   private val keys: SessionKeys,
   private val http: HttpService,
-  private val clock: Clock,
+  private val clock: SystemClock,
 ) {
   /** Removing the app forgets the sign-in. Pocket Casts has no revocation endpoint to call. */
   suspend fun forgetForRemoval(): Unit = db.transaction { connection ->
@@ -188,7 +194,7 @@ internal class PocketCastsService(
     connection.execute("SET LOCAL lock_timeout = '3s'")
     return connection
       .executeQuery("SELECT sealed FROM wasmo_services_pocketcasts WHERE singleton = 1 FOR UPDATE")
-      .use { it.next()!!.getString(0) }
+      .single { get(0)?.string }
   }
 
   private suspend fun open(connection: SqlConnection, sealed: String): JsonObject =
@@ -200,14 +206,15 @@ internal class PocketCastsService(
 
   private suspend fun save(connection: SqlConnection, session: JsonObject?) {
     val sealed = session?.let { keys.seal(context(connection), it.toString(), PURPOSE) }
-    connection.execute("UPDATE wasmo_services_pocketcasts SET sealed = $1 WHERE singleton = 1") {
-      bindString(0, sealed)
-    }
+    connection.execute(
+      "UPDATE wasmo_services_pocketcasts SET sealed = $1 WHERE singleton = 1",
+      listOf(sealed?.sql),
+    )
   }
 
   // Binds ciphertext to this install's database, like the HA session.
   private suspend fun context(connection: SqlConnection): String =
-    connection.executeQuery("SELECT current_database()::TEXT").use { it.next()!!.getString(0)!! }
+    connection.executeQuery("SELECT current_database()::TEXT").single { get(0)!!.string }
 
   private fun status(session: JsonObject?) = buildJsonObject {
     put("signedIn", session != null)

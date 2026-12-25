@@ -4,13 +4,13 @@ import com.wasmo.api.InstalledAppSnapshot
 import com.wasmo.identifiers.AppSlug
 import com.wasmo.identifiers.ComputerSlug
 import com.wasmo.identifiers.Deployment
+import com.wasmo.identifiers.ForInstalledApp
 import com.wasmo.identifiers.InstalledAppScope
 import com.wasmo.wasm.AppLoader
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import okhttp3.HttpUrl
-import wasmo.app.Platform
-import wasmo.app.WasmoApp
+import wit.wasmo.platform.v0_1_0.Wasmo
 
 @Inject
 @SingleIn(InstalledAppScope::class)
@@ -21,7 +21,7 @@ class RealInstalledAppService(
   private val loader: AppLoader,
   override val slug: AppSlug,
   override val appManifestLoader: AppManifestLoader,
-  override val platform: Platform,
+  @ForInstalledApp override val host: Wasmo.Host,
 ) : InstalledAppService {
   override val url: HttpUrl
     get() = deployment.baseUrl.newBuilder()
@@ -32,8 +32,8 @@ class RealInstalledAppService(
     get() = httpServiceProvider.value
 
   // TODO: memoize this.
-  override suspend fun app(): WasmoApp? =
-    loader.load(platform, slug)
+  override suspend fun app(): Wasmo.Guest? =
+    loader.load(host, slug)
 
   override suspend fun homeUrl(): HttpUrl {
     val appManifest = appManifestLoader.load()

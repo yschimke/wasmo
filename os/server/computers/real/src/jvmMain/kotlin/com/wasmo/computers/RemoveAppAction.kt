@@ -22,8 +22,9 @@ import dev.zacsweers.metro.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.SerializationException
 import okhttp3.MediaType.Companion.toMediaType
-import wasmo.sql.SqlDatabase
+import wasmo.app.RemovableApp
 import wasmox.sql.transaction
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 @Inject
 @ClassKey
@@ -44,7 +45,7 @@ class RemoveAppAction(
     // Let the app give up outside grants (such as a Home Assistant sign-in) before its URL goes
     // away. A failing hook never blocks removal: the owner asked for the app to be gone.
     try {
-      installedApp?.app()?.beforeRemove()
+      (installedApp?.app() as? RemovableApp)?.beforeRemove()
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {

@@ -1,40 +1,51 @@
 package ee.schimke.wasmo.services
 
-import wasmo.app.Platform
-import wasmo.app.WasmoApp
-import wasmo.http.HttpService
-import wasmo.sql.SqlService
+import wasmo.app.OwnerServicesHost
+import wasmo.app.RemovableApp
+import wasmo.app.WasmoAppFactory
+import wasmo.sql.get
 import wit.wasmo.http.v0_1_0.HttpRequest
 import wit.wasmo.http.v0_1_0.HttpResponse
+import wit.wasmo.http.v0_1_0.HttpService
+import wit.wasmo.jobs.v0_1_0.JobHandler
+import wit.wasmo.jobs.v0_1_0.JobHandlerFactory
+import wit.wasmo.platform.v0_1_0.Wasmo
+import wit.wasmo.sql.v0_1_0.SqlDatabaseFactory
 
 class AppServicesApp
 internal constructor(
-  private val platform: Platform,
+  private val host: OwnerServicesHost,
   private val sessionKeys: SessionKeys?,
   private val proxyOrigins: Set<String>,
-) : WasmoApp() {
-  private val sql: SqlService
-    get() = platform.sqlService
+) : RemovableApp {
+  private val sql: SqlDatabaseFactory
+    get() = host.sqlDatabaseFactory
 
   // The current JVM loader creates an app on every call. Own database handles per invocation,
   // rather than retaining a connection pool on an app instance the loader never closes.
   override val httpService =
     object : HttpService {
       override suspend fun execute(request: HttpRequest): HttpResponse =
-        sql.getOrCreate().use {
+        sql.get().use {
           val db = AppServicesDb(it)
           AppServicesHttpService(db, sessions(db), pocketCasts(db), webProxy()).execute(request)
         }
     }
 
+  // These services never enqueue a job, so no queue has a handler.
+  override val jobHandlerFactory =
+    object : JobHandlerFactory {
+      override fun get(name: String): JobHandler = error("unexpected job queue: $name")
+    }
+
   override suspend fun afterInstall(oldVersion: Long, newVersion: Long) {
-    sql.getOrCreate().use { AppServicesDb(it).ensureSchema() }
+    sql.get().use { AppServicesDb(it).ensureSchema() }
   }
 
   // Removal keeps settings for a reinstall but must not leave the HA grant or Pocket Casts
   // sign-in behind.
   override suspend fun beforeRemove() {
-    sql.getOrCreate().use {
+    sql.get().use {
       val db = AppServicesDb(it)
       db.ensureSchema()
       sessions(db)?.revokeForRemoval()
@@ -44,28 +55,32 @@ internal constructor(
 
   private fun sessions(db: AppServicesDb): HaSessionService? {
     val keys = sessionKeys ?: return null
-    val http = platform.publicHttpsService ?: return null
-    val url = platform.applicationUrl?.takeIf { it.startsWith("https://") } ?: return null
-    return HaSessionService(db, keys, http, platform.clock, url)
+    val http = host.publicHttpsService ?: return null
+    val url = host.applicationUrl?.takeIf { it.startsWith("https://") } ?: return null
+    return HaSessionService(db, keys, http, host.systemClock, url)
   }
 
   private fun pocketCasts(db: AppServicesDb): PocketCastsService? {
     val keys = sessionKeys ?: return null
-    val http = platform.publicHttpsService ?: return null
-    return PocketCastsService(db, keys, http, platform.clock)
+    val http = host.publicHttpsService ?: return null
+    return PocketCastsService(db, keys, http, host.systemClock)
   }
 
   private suspend fun webProxy(): WebProxyService? {
-    val http = platform.publicHttpsService ?: return null
-    return WebProxyService(http, platform.webProxies(), proxyOrigins)
+    val http = host.publicHttpsService ?: return null
+    return WebProxyService(http, host.webProxies(), proxyOrigins)
   }
 
   /** [proxyOrigins] are the operator's approvals for this install; see [appProxies]. */
   class Factory(
     private val sessionKeys: SessionKeys? = null,
     private val proxyOrigins: Set<String> = setOf(),
-  ) : WasmoApp.Factory {
-    override suspend fun create(platform: Platform): AppServicesApp =
-      AppServicesApp(platform, sessionKeys, proxyOrigins)
+  ) : WasmoAppFactory {
+    override suspend fun create(host: Wasmo.Host): AppServicesApp =
+      AppServicesApp(
+        host as? OwnerServicesHost ?: error("the host offers no owner services"),
+        sessionKeys,
+        proxyOrigins,
+      )
   }
 }

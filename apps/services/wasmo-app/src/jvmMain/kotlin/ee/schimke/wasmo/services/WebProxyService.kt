@@ -6,10 +6,10 @@ import java.net.URISyntaxException
 import wasmo.app.WebProxy
 import wasmo.http.HttpRequest
 import wasmo.http.HttpResponse
-import wasmo.http.HttpService
 import wit.wasmo.http.v0_1_0.Header
 import wit.wasmo.http.v0_1_0.HttpRequest as Request
 import wit.wasmo.http.v0_1_0.HttpResponse as Response
+import wit.wasmo.http.v0_1_0.HttpService
 
 /**
  * Forwards an app's browser requests to the web origins its manifest declares, for APIs that refuse

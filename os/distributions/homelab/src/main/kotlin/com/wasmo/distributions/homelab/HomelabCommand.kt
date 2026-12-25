@@ -12,7 +12,6 @@ import com.wasmo.identifiers.AccountPassword
 import com.wasmo.identifiers.Deployment
 import com.wasmo.identifiers.DistributionShortCode
 import com.wasmo.identifiers.HashingPepper
-import com.wasmo.identifiers.OsScope
 import com.wasmo.identifiers.Secret
 import com.wasmo.ktor.KtorLogger
 import com.wasmo.ktor.WasmoKtorConfig
@@ -26,8 +25,6 @@ import com.wasmo.sql.ProvisioningDb
 import com.wasmo.sql.WasmoPostgresqlConfig
 import com.wasmo.wiring.Distribution
 import com.wasmo.wiring.WasmoService
-import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.server.engine.EmbeddedServer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,11 +32,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.debug.DebugProbes
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.encodeUtf8
 import okio.Path.Companion.toPath
-import wasmo.sql.SqlDatabase
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 class HomelabCommand : CliktCommand() {
   val container: Boolean by option("--container")
@@ -110,7 +106,7 @@ class HomelabCommand : CliktCommand() {
         port = 54401,
       )
       ktorConfig = ktorConfig.copy(
-        port = 54400
+        port = 54400,
       )
       objectStoreAddress = FileSystemObjectStoreAddress(
         path = "/wasmo/objectstore".toPath(),
@@ -128,7 +124,7 @@ class HomelabCommand : CliktCommand() {
       DebugProbes.sanitizeStackTraces = true
       System.setProperty(
         kotlinx.coroutines.DEBUG_PROPERTY_NAME,
-        kotlinx.coroutines.DEBUG_PROPERTY_VALUE_ON
+        kotlinx.coroutines.DEBUG_PROPERTY_VALUE_ON,
       )
     }
     println("devMode: $devMode")
@@ -136,8 +132,7 @@ class HomelabCommand : CliktCommand() {
     println("DebugProbes.enableCreationStackTraces: ${DebugProbes.enableCreationStackTraces}")
     println("${kotlinx.coroutines.DEBUG_PROPERTY_NAME}: ${System.getProperty(kotlinx.coroutines.DEBUG_PROPERTY_NAME)}")
 
-    // Captured from createService so the admin-password step below can run after startup (and so
-    // after migrations, which create the admin account).
+    // Captured from createService so beforeServing() can reach the admin-password step.
     var homelabGraph: HomelabGraph? = null
 
     val distribution = object : Distribution() {
@@ -175,20 +170,22 @@ class HomelabCommand : CliktCommand() {
           localPostgresql = localPostgresql,
           logger = logger,
           eventListener = eventListener,
-          hashingPepper = HashingPepper(passwordPepper)
+          hashingPepper = HashingPepper(passwordPepper),
         )
         homelabGraph = serviceGraph
         return serviceGraph.wasmoService
       }
+
+      // Migrations have run, so the admin account exists, and nobody can sign in to it yet.
+      override suspend fun beforeServing() {
+        if (adminPassword != null) {
+          homelabGraph?.adminPasswordInitializer?.ensureAdminPassword(AccountPassword(adminPassword))
+        }
+      }
     }
 
     coroutineScope {
-      distribution.start()
-
-      // start() has returned, so migrations have run and the admin account exists.
-      if (adminPassword != null) {
-        homelabGraph?.adminPasswordInitializer?.ensureAdminPassword(AccountPassword(adminPassword))
-      }
+      distribution.run()
     }
   }
 }

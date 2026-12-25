@@ -8,6 +8,7 @@ import com.wasmo.computers.ComputersBindings
 import com.wasmo.db.DefaultMigratorBindings
 import com.wasmo.db.Migrator
 import com.wasmo.identifiers.Deployment
+import com.wasmo.identifiers.ForInstalledApp
 import com.wasmo.identifiers.HashingPepper
 import com.wasmo.identifiers.OsScope
 import com.wasmo.installedapps.InstalledAppBindings
@@ -20,7 +21,7 @@ import com.wasmo.passwords.PasswordBindings
 import com.wasmo.permits.PermitService
 import com.wasmo.permits.PermitsBindings
 import com.wasmo.sql.ProvisioningDb
-import com.wasmo.sql.SqlServiceBindings
+import com.wasmo.sql.SqlBindings
 import com.wasmo.sql.WasmoPostgresqlConfig
 import com.wasmo.support.issues.Issue
 import com.wasmo.testing.FakeAppPublisher
@@ -31,6 +32,10 @@ import com.wasmo.testing.call.CallTesterGraph
 import com.wasmo.testing.client.ClientTester
 import com.wasmo.testing.events.TestEventListener
 import com.wasmo.usernames.UsernameBindings
+import com.wasmo.wasi.cli.WasiCliBindings
+import com.wasmo.wasi.clocks.WasiClockBindings
+import com.wasmo.wasi.random.WasiRandomBindings
+import dev.wasmo.brevity.HostThread
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import kotlinx.coroutines.CoroutineScope
@@ -38,8 +43,8 @@ import okio.FileSystem
 import okio.Path
 import wasmo.http.FakeHttpService
 import wasmo.objectstore.FakeObjectStore
-import wasmo.sql.SqlDatabase
 import wasmo.time.FakeClock
+import wit.wasmo.sql.v0_1_0.SqlDatabase
 
 @DependencyGraph(
   scope = OsScope::class,
@@ -52,9 +57,12 @@ import wasmo.time.FakeClock
     PasskeysBindings::class,
     PasswordBindings::class,
     PermitsBindings::class,
-    SqlServiceBindings::class,
+    SqlBindings::class,
     ServiceTesterBindings::class,
     UsernameBindings::class,
+    WasiCliBindings::class,
+    WasiClockBindings::class,
+    WasiRandomBindings::class,
   ],
 )
 interface ServiceTesterGraph {
@@ -96,6 +104,7 @@ interface ServiceTesterGraph {
       @Provides postgresqlConfig: WasmoPostgresqlConfig,
       @Provides provisioningDb: ProvisioningDb,
       @Provides coroutineScope: CoroutineScope,
+      @Provides @ForInstalledApp hostThread: HostThread,
       @Provides fileSystem: FileSystem,
       @Provides @TestDirectory testDirectory: Path,
       @Provides hashingPepper: HashingPepper,

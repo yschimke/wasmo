@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.encodeUtf8
 import wasmo.app.FakePlatform
@@ -11,7 +12,7 @@ import wasmo.app.WebProxy
 import wasmo.http.FakeHttpService
 import wasmo.http.HttpRequest
 import wasmo.http.HttpResponse
-import wasmo.sql.FakeSqlService
+import wasmo.sql.FakeSqlDatabaseFactory
 import wit.wasmo.http.v0_1_0.Header
 
 class WebProxyServiceTest {
@@ -67,8 +68,8 @@ class WebProxyServiceTest {
         )
   }
 
-  private suspend fun fixture(block: suspend (Fixture) -> Unit) {
-    FakeSqlService("wasmo_web_proxy_test").use { sql ->
+  private suspend fun TestScope.fixture(block: suspend (Fixture) -> Unit) {
+    FakeSqlDatabaseFactory("wasmo_web_proxy_test", this).use { sql ->
       block(Fixture(FakePlatform(sql).apply { proxies = listOf(podcasts, unapproved) }))
     }
   }

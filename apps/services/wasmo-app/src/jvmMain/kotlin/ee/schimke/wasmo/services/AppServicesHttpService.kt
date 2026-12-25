@@ -6,12 +6,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import okio.ByteString.Companion.encodeUtf8
 import wasmo.http.HttpResponse
-import wasmo.http.HttpService
 import wasmo.http.contentType
 import wasmo.sql.SqlException
 import wit.wasmo.http.v0_1_0.Header
 import wit.wasmo.http.v0_1_0.HttpRequest
 import wit.wasmo.http.v0_1_0.HttpResponse as Response
+import wit.wasmo.http.v0_1_0.HttpService
 
 /** Wasmo routes app-code requests only for the computer owner. No public API or CORS headers. */
 class AppServicesHttpService

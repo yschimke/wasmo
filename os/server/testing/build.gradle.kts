@@ -14,6 +14,8 @@ kotlin {
   sourceSets {
     val jvmMain by getting {
       dependencies {
+        implementation(libs.brevity)
+        implementation(libs.brevity.testing)
         implementation(libs.burst.coroutines)
         implementation(libs.chicory.wabt)
         implementation(libs.commons.dbcp2)
@@ -65,6 +67,10 @@ kotlin {
         implementation(projects.os.server.sql.real)
         implementation(projects.os.server.sql.testing)
         implementation(projects.os.server.usernames.real)
+        implementation(projects.os.server.wasi.cli.api)
+        implementation(projects.os.server.wasi.cli.real)
+        implementation(projects.os.server.wasi.clocks.real)
+        implementation(projects.os.server.wasi.random.real)
         implementation(projects.os.server.wasm.api)
         implementation(projects.os.server.wasm.jvm)
         implementation(projects.os.server.website.api)

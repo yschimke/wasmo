@@ -9,10 +9,10 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import okhttp3.Dns
 import okhttp3.OkHttpClient
-import wasmo.http.HttpService
 import wasmo.http.httpUrl
 import wit.wasmo.http.v0_1_0.HttpRequest
 import wit.wasmo.http.v0_1_0.HttpResponse
+import wit.wasmo.http.v0_1_0.HttpService
 
 /** A separate client: existing platform requests and installer behavior remain unchanged. */
 @Inject

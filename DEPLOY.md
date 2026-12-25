@@ -43,6 +43,10 @@ particular deployment — the public URL, secrets and DNS name are all supplied 
   reinstalling under the same name reactivates the existing installation. Removal is restricted to
   the computer's owner and requires a same-origin JSON POST.
 
+- **Pooled connections are returned** — `RealSqlTransaction` closes its connection. Upstream lost
+  this when it moved to the WIT SQL types (`fd817d59`), so a server stops answering after 64
+  transactions. Drop this patch once upstream has the fix.
+
 Keep this list small and the edits minimal: every patch is a potential merge conflict when the
 branch re-syncs.
 

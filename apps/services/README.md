@@ -38,17 +38,19 @@ handles are therefore scoped and closed per HTTP invocation and install hook, av
 connection pools. The schema is checked both after installation and before each request. Migrations are transactional
 and serialized by a PostgreSQL advisory lock. A newer schema returns 503 without downgrading.
 
-## Verified platform contracts (25 October 2026)
+## Verified platform contracts (25 December 2026)
 
-Upstream main still resolves to [`e688b5e`](https://github.com/wasmcomputercompany/wasmo/commit/e688b5e76a5e58170d48a4aa64736e39e6178736).
-The fork deploy base is [`64ba8f83`](https://github.com/yschimke/wasmo/commit/64ba8f83).
+Merged upstream main: [`d131c3e5`](https://github.com/wasmcomputercompany/wasmo/commit/d131c3e5).
+Apps now implement the WIT-generated `Wasmo.Guest` and receive a `Wasmo.Host`. What this fork offers
+beyond that world is in [`OwnerServices.kt`](../../platform/api/src/commonMain/kotlin/wasmo/app/OwnerServices.kt),
+so the generated interfaces and their WIT stay the same as upstream.
 
 - [`JvmAppLoader`](https://github.com/yschimke/wasmo/blob/64ba8f83/os/server/wasm/jvm/src/jvmMain/kotlin/com/wasmo/wasm/JvmAppLoader.kt)
   loads registered built-ins by install name; an installed third-party component is not executed.
 - [`RealInstalledAppHttpService`](https://github.com/yschimke/wasmo/blob/64ba8f83/os/server/installedapps/real/src/jvmMain/kotlin/com/wasmo/installedapps/RealInstalledAppHttpService.kt)
   serves public objects/resources first, then owner objects/resources and owner-only app HTTP.
   Caller is still not passed to app code.
-- [`SqlService`](https://github.com/yschimke/wasmo/blob/64ba8f83/platform/api/src/commonMain/kotlin/wasmo/sql/Sql.kt)
+- `SqlDatabaseFactory` ([`sql.wit`](../../platform/api/src/commonMain/wit/sql/sql.wit))
   provides the per-install PostgreSQL connection API used here.
 - [`DEPLOY.md`](../../DEPLOY.md) documents runtime URL, MIME, routing and admin-password patches.
 
@@ -99,7 +101,7 @@ HA credential custody is implemented in the separately enabled [private session 
 
 `./gradlew :apps:services:wasmo-app:jvmTest :os:server:wiring:compileKotlinJvm`
 
-Tests use the repository's `FakePlatform` and `FakeSqlService`. They require local PostgreSQL with
+Tests use the repository's `FakePlatform` and `FakeSqlDatabaseFactory`. They require local PostgreSQL with
 `postgres` / `password`, optionally at `POSTGRESQL_HOSTNAME` (see the local development runbook).
 They exercise lazy schema migration, persistence, CSRF, malformed input, byte and aggregate limits,
 newer-schema refusal and disabled credential/publication capabilities.

@@ -20,19 +20,21 @@ import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import ee.schimke.wasmo.services.AppServicesApp
+import ee.schimke.wasmo.services.SessionKeys
 import ee.schimke.wasmo.services.appProxies
 import ee.schimke.wasmo.services.serviceApps
 import io.ktor.server.application.Application
 import io.ktor.server.engine.EmbeddedServer
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import okhttp3.Call
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okio.FileSystem
-import wasmo.app.WasmoApp
-import wasmo.http.HttpService
+import wasmo.app.WasmoAppFactory
+import wit.wasmo.http.v0_1_0.HttpService
 
 @BindingContainer
 abstract class ServiceBindings {
@@ -53,6 +55,10 @@ abstract class ServiceBindings {
     @Provides
     @SingleIn(OsScope::class)
     fun provideClock(): Clock = Clock.System
+
+    @Provides
+    @SingleIn(OsScope::class)
+    fun provideTimeSource(): TimeSource = TimeSource.Monotonic
 
     @Provides
     @SingleIn(OsScope::class)
@@ -81,8 +87,8 @@ abstract class ServiceBindings {
 
     @Provides
     @SingleIn(OsScope::class)
-    fun provideWasmoAppFactories(): Map<AppSlug, WasmoApp.Factory> = buildMap {
-      val sessionKeys = ee.schimke.wasmo.services.SessionKeys.parse(System.getenv("WASMO_SESSION_KEYS"))
+    fun provideWasmoAppFactories(): Map<AppSlug, WasmoAppFactory> = buildMap {
+      val sessionKeys = SessionKeys.parse(System.getenv("WASMO_SESSION_KEYS"))
       val proxies = appProxies(System.getenv("WASMO_APP_PROXIES"))
       put(AppSlug("journal"), JournalWasmoApp.Factory())
       // Temporary JVM simulation until the platform can load third-party app components.
