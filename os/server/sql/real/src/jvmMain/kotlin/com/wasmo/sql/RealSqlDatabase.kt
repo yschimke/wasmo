@@ -94,13 +94,14 @@ internal class RealSqlConnection(
     sql: String,
     parameters: List<SqlValue?>,
   ): Stream.Receiver<SqlRow> {
-    val rowSet = executeInternal(sql, parameters)
+    // Convert before launching, so an unsupported column type fails this call. In the producer it
+    // would look like the end of the results, and cancel the scope other queries share.
+    val rows = executeInternal(sql, parameters).map { vertxRowToWasmoSqlRow(it!!) }
 
     val [sender, receiver] = Stream<SqlRow>()
     coroutineScope.launch(dispatcher) {
       sender.use {
-        for (row in rowSet) {
-          val row = vertxRowToWasmoSqlRow(row!!)
+        for (row in rows) {
           if (!sender.trySend(row)) break
         }
       }

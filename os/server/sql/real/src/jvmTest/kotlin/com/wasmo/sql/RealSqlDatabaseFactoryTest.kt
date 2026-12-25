@@ -23,6 +23,7 @@ import com.wasmo.sql.testing.updateBalances
 import dev.wasmo.brevity.receiveOrNull
 import kotlin.test.Ignore
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.test.runTest
@@ -35,6 +36,7 @@ import wasmo.sql.json
 import wasmo.sql.sql
 import wasmo.sql.string
 import wasmox.sql.SqlTransaction
+import wasmox.sql.list
 import wasmox.sql.transaction
 import wit.wasmo.json.v0_1_0.JsonLiteral
 
@@ -49,6 +51,17 @@ class RealSqlDatabaseFactoryTest {
       tester.sqlDatabase.transaction {
         contextOf<SqlTransaction>().execute("SELECT 1")
       }
+    }
+  }
+
+  @Test
+  fun `unsupported column types fail the query and leave the connection usable`() = runTest {
+    tester.sqlDatabase.newConnection().use { connection ->
+      assertFailsWith<IllegalStateException> {
+        connection.executeQuery("SELECT 1::SMALLINT").list { this }
+      }
+      val values = connection.executeQuery("SELECT 'ok'::TEXT").list { get(0)!!.string }
+      assertThat(values).containsExactly("ok")
     }
   }
 

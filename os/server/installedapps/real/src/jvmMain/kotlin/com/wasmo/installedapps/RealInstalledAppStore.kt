@@ -17,8 +17,10 @@ import com.wasmo.identifiers.ComputerSlug
 import com.wasmo.identifiers.InstalledAppId
 import com.wasmo.identifiers.OsScope
 import dev.wasmo.brevity.ExecutorHostThread
+import dev.wasmo.brevity.HostThread
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import wasmo.access.Caller
@@ -31,6 +33,12 @@ class RealInstalledAppStore(
   private val installedAppServiceGraphFactory: InstalledAppServiceGraph.Factory,
   private val appManifestLoaderFactory: RealAppManifestLoaderFactory,
 ) : InstalledAppStore {
+  /**
+   * One per installed app. This store creates a service for every request, and a thread for each
+   * would outlive its request by the executor's idle timeout.
+   */
+  private val hostThreads = ConcurrentHashMap<InstalledAppId, HostThread>()
+
   context(sqlTransaction: SqlTransaction)
   override suspend fun getHttpServiceAndAccessOrNull(
     client: Client,
@@ -138,9 +146,11 @@ class RealInstalledAppStore(
       installedApp = installedApp,
       installedAppRelease = installedAppRelease,
     )
-    val hostThread = ExecutorHostThread(
-      name = "${installedApp.slug}-$computerSlug}",
-    )
+    val hostThread = hostThreads.computeIfAbsent(installedApp.id) {
+      ExecutorHostThread(
+        name = "${installedApp.slug}-$computerSlug",
+      )
+    }
     val graph = installedAppServiceGraphFactory.create(
       scope = CoroutineScope(EmptyCoroutineContext),
       hostThread = hostThread,
