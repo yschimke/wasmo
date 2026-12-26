@@ -11,13 +11,4 @@ and it serves the install of that name.
 URL, encryption keys and removal hook that upstream doesn't offer apps yet. Delete this module and
 the submodule once upstream runs `app.wasm` and offers those.
 
-After cloning, run `git submodule update --init --depth 1`. To take a newer Terrazzo:
-
-```
-git -C submodules/homeassistant-remotecompose fetch --depth 1 origin main
-git -C submodules/homeassistant-remotecompose checkout FETCH_HEAD
-./gradlew :apps:terrazzo:wasmo-app:jvmTest :os:server:wiring:compileKotlinJvm -x copyJsResources
-git add submodules/homeassistant-remotecompose
-```
-
-New app features belong in the app's own repository, not here.
+See [Apps this server runs](../README.md) for these hooks and for taking a newer Terrazzo.

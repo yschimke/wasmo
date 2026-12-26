@@ -37,7 +37,7 @@ allowed and no `.` or `..` segments.
 The operator lists approved origins per install:
 
 ```
-WASMO_APP_PROXIES=cadence=https://api.pocketcasts.com,cadence=https://feeds.example.com
+WASMO_APP_PROXIES=notes=https://api.example.com,notes=https://feeds.example.com
 ```
 
 An origin a release declares is unusable until it is listed here. A new release can change the
@@ -71,7 +71,8 @@ only, no redirects, 10 s per call.
   background job after the manifest downloads, so there is no install screen to show declarations on
   yet.
 - **Server-held secrets.** Credentials stay in the app: a declared `Authorization` header carries a
-  token the browser already holds. A custodial flow like [Pocket Casts sign-in](POCKET-CASTS.md),
-  where the server keeps a sealed refresh token, is still a dedicated service.
+  token the browser already holds. A custodial flow like Cadence's Pocket
+  Casts sign-in, where the server keeps a sealed refresh token, belongs in the app's
+  [own backend](../README.md).
 - **Arbitrary hosts.** There is no fetch-any-URL mode, not even for GET. Feeds on hosts the app
   can't name in advance need a separate, owner-approved design.

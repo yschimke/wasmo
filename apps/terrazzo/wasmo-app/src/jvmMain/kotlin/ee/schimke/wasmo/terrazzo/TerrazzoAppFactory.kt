@@ -34,11 +34,11 @@ class TerrazzoAppFactory(private val sessionKeys: SessionKeys?) : WasmoAppFactor
 }
 
 private class SessionKeysVault(private val keys: SessionKeys) : Vault {
-  override fun seal(context: String, value: String) = keys.seal(context, value, PURPOSE)
+  override suspend fun seal(context: String, value: String) = keys.seal(context, value, PURPOSE)
 
-  override fun open(context: String, sealed: String) = keys.open(context, sealed, PURPOSE)
+  override suspend fun open(context: String, sealed: String) = keys.open(context, sealed, PURPOSE)
 
-  override fun isCurrent(sealed: String) = keys.isActive(sealed)
+  override suspend fun isCurrent(sealed: String) = keys.isActive(sealed)
 
   private companion object {
     /** Part of every saved sign-in's encryption: changing it makes them all unreadable. */
