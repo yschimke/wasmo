@@ -82,7 +82,7 @@ class TerrazzoAppFactoryTest {
 
   /** An install as the shared service left it, sealed the way that service sealed sign-ins. */
   private suspend fun FakePlatform.savedByTheSharedService() {
-    val shared = AppServicesApp.Factory(SessionKeys.parse(oldKey)).create(this)
+    val shared = AppServicesApp.Factory().create(this)
     assertEquals(204U, shared.request("kv/terrazzo.usage.sharing", "PUT", "true").code)
     val session =
       """{"hassUrl":"https://ha.example.test","clientId":"https://terrazzo-owner.example/","refreshToken":"kept-refresh","accessToken":"kept-access","expires":0}"""

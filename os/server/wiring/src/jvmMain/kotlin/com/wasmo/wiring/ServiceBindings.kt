@@ -19,6 +19,8 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import ee.schimke.wasmo.cadence.CadenceAppFactory
+import ee.schimke.wasmo.meshcore.MeshcoreAppFactory
 import ee.schimke.wasmo.services.AppServicesApp
 import ee.schimke.wasmo.services.SessionKeys
 import ee.schimke.wasmo.services.appProxies
@@ -99,8 +101,10 @@ abstract class ServiceBindings {
         put(
           slug,
           when (name) {
+            "cadence" -> CadenceAppFactory(sessionKeys)
+            "meshcore" -> MeshcoreAppFactory()
             "terrazzo" -> TerrazzoAppFactory(sessionKeys)
-            else -> AppServicesApp.Factory(sessionKeys, proxies[name].orEmpty())
+            else -> AppServicesApp.Factory(proxies[name].orEmpty())
           },
         )
       }

@@ -2,8 +2,8 @@
 
 The settings stage adds the owner settings API from the [handover](https://github.com/yschimke/homeassistant-remotecompose/blob/e6f075be/docs/architecture/wasmo-cloud-backend.md).
 Each separately released static archive remains the source of browser assets. Nothing is deployed.
-The shared factory is registered for each allowlisted install name except `terrazzo`, which runs
-[its own backend](../terrazzo/README.md) with the same API and saved data. Settings use the app's own per-install database, so neither another
+The shared factory is registered for each allowlisted install name except `terrazzo`, `cadence` and
+`meshcore`, which run [their own backends](../README.md) with the same API and saved data. Settings use the app's own per-install database, so neither another
 app nor another owner's install can read them. The operator's allowlist controls which archives
 receive services: install names do **not** prove a GitHub owner or repository identity. Review the
 archive source before adding it to the supported list; never use a wildcard. Existing built-in
@@ -18,7 +18,7 @@ not execution of an archive's `app.wasm`.
 All endpoints are under `/api/wasmo/v1/` and require the Wasmo owner session. The platform guards
 access before calling app code; the app must never add public objects over the API namespace.
 
-- `GET capabilities`: API 1, `kv: true`, `haSession` always false here (only [Terrazzo's backend](../terrazzo/README.md) has it), `pocketCasts` enabled only with private session configuration, `proxies` with each declared proxy's approval, `publish: false`.
+- `GET capabilities`: API 1, `kv: true`, `haSession` always false here (only [Terrazzo's backend](../terrazzo/README.md) has it), `pocketCasts` always false here (only [Cadence's backend](../README.md) has it), `proxies` with each declared proxy's approval, `publish: false`.
 - `GET kv`: all saved JSON values, keyed by setting name.
 - `PUT kv/{key}`: any JSON value, including JSON null; requires `Content-Type: application/json`.
 - `DELETE kv/{key}`: idempotently removes a setting.
@@ -107,7 +107,5 @@ They exercise lazy schema migration, persistence, CSRF, malformed input, byte an
 newer-schema refusal and disabled credential/publication capabilities.
 
 The owner selected owner-supplied public HTTPS HA origins. See [HA-SESSIONS.md](HA-SESSIONS.md) for the optional session API, outbound safeguards, encryption and rollout limits. No public card data is exposed.
-
-[POCKET-CASTS.md](POCKET-CASTS.md) adds a private Pocket Casts sign-in with a fixed set of read calls, for browser apps that Pocket Casts' API refuses cross-origin.
 
 [WEB-PROXY.md](WEB-PROXY.md) lets an app declare `[[proxy]]` origins and routes in its manifest, forwarded only once the operator approves each origin with `WASMO_APP_PROXIES`.

@@ -5,3 +5,11 @@
 	path = submodules/homeassistant-remotecompose
 	url = https://github.com/yschimke/homeassistant-remotecompose.git
 	shallow = true
+[submodule "submodules/cadence"]
+	path = submodules/cadence
+	url = https://github.com/yschimke/cadence.git
+	shallow = true
+[submodule "submodules/meshcore-mobile"]
+	path = submodules/meshcore-mobile
+	url = https://github.com/yschimke/meshcore-mobile.git
+	shallow = true

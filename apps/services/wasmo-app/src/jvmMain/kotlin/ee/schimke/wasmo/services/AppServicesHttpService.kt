@@ -17,7 +17,6 @@ import wit.wasmo.http.v0_1_0.HttpService
 class AppServicesHttpService
 internal constructor(
   private val db: AppServicesDb,
-  private val pocketCasts: PocketCastsService? = null,
   private val webProxy: WebProxyService? = null,
 ) : HttpService {
   override suspend fun execute(request: HttpRequest): Response {
@@ -56,25 +55,10 @@ internal constructor(
     try {
       // Re-check on every request. Refuse a newer schema even if this instance ran before it.
       db.ensureSchema()
-      if (route.startsWith("pocketcasts/")) {
-        val handler = pocketCasts ?: return error(404U, "pocketcasts-unavailable")
-        if (request.method != "GET") {
-          if (request.contentType?.substringBefore(';')?.trim() != "application/json")
-            return error(415U, "json-required")
-          if (!boundedJsonDepth(request.body?.utf8() ?: "{}")) return error(400U, "json-too-deep")
-        }
-        try {
-          return handler.execute(route, request)
-        } catch (failure: PocketCastsService.Failure) {
-          return error(failure.status, failure.code)
-        } catch (_: java.io.IOException) {
-          return error(502U, "pocketcasts-unavailable")
-        }
-      }
       return when {
         route == "capabilities" && request.method == "GET" ->
           json(
-            """{"api":1,"backend":"wasmo-app-services","kv":true,"kvImport":true,"haSession":false,"pocketCasts":${pocketCasts != null},"proxies":${webProxy?.capabilities() ?: "{}"},"publish":false}"""
+            """{"api":1,"backend":"wasmo-app-services","kv":true,"kvImport":true,"haSession":false,"pocketCasts":false,"proxies":${webProxy?.capabilities() ?: "{}"},"publish":false}"""
           )
         route == "kv" && request.method == "GET" -> json(db.read().toString())
         isImport || (route.startsWith("kv/") && request.method == "PUT") -> {
