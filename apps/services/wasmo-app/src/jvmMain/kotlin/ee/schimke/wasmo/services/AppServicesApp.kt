@@ -28,7 +28,7 @@ internal constructor(
       override suspend fun execute(request: HttpRequest): HttpResponse =
         sql.get().use {
           val db = AppServicesDb(it)
-          AppServicesHttpService(db, sessions(db), pocketCasts(db), webProxy()).execute(request)
+          AppServicesHttpService(db, pocketCasts(db), webProxy()).execute(request)
         }
     }
 
@@ -42,22 +42,13 @@ internal constructor(
     sql.get().use { AppServicesDb(it).ensureSchema() }
   }
 
-  // Removal keeps settings for a reinstall but must not leave the HA grant or Pocket Casts
-  // sign-in behind.
+  // Removal keeps settings for a reinstall but must not leave the Pocket Casts sign-in behind.
   override suspend fun beforeRemove() {
     sql.get().use {
       val db = AppServicesDb(it)
       db.ensureSchema()
-      sessions(db)?.revokeForRemoval()
       pocketCasts(db)?.forgetForRemoval()
     }
-  }
-
-  private fun sessions(db: AppServicesDb): HaSessionService? {
-    val keys = sessionKeys ?: return null
-    val http = host.publicHttpsService ?: return null
-    val url = host.applicationUrl?.takeIf { it.startsWith("https://") } ?: return null
-    return HaSessionService(db, keys, http, host.systemClock, url)
   }
 
   private fun pocketCasts(db: AppServicesDb): PocketCastsService? {

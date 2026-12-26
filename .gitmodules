@@ -1,3 +1,7 @@
 [submodule "submodules/pico"]
 	path = submodules/pico
 	url = https://github.com/picocss/pico.git
+[submodule "submodules/homeassistant-remotecompose"]
+	path = submodules/homeassistant-remotecompose
+	url = https://github.com/yschimke/homeassistant-remotecompose.git
+	shallow = true

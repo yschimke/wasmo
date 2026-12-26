@@ -20,6 +20,7 @@ kotlin {
         implementation(libs.okio)
         implementation(projects.apps.journal.wasmoApp)
         implementation(projects.apps.services.wasmoApp)
+        implementation(projects.apps.terrazzo.wasmoApp)
         implementation(projects.identifiers)
         implementation(projects.os.api)
         implementation(projects.os.catalog)

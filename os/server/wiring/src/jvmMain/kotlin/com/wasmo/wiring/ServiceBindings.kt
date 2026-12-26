@@ -23,6 +23,7 @@ import ee.schimke.wasmo.services.AppServicesApp
 import ee.schimke.wasmo.services.SessionKeys
 import ee.schimke.wasmo.services.appProxies
 import ee.schimke.wasmo.services.serviceApps
+import ee.schimke.wasmo.terrazzo.TerrazzoAppFactory
 import io.ktor.server.application.Application
 import io.ktor.server.engine.EmbeddedServer
 import kotlin.time.Clock
@@ -95,7 +96,13 @@ abstract class ServiceBindings {
       for (name in serviceApps(System.getenv("WASMO_SERVICE_APPS"))) {
         val slug = AppSlug(name)
         require(slug !in this) { "App services cannot replace an existing built-in app: $slug" }
-        put(slug, AppServicesApp.Factory(sessionKeys, proxies[name].orEmpty()))
+        put(
+          slug,
+          when (name) {
+            "terrazzo" -> TerrazzoAppFactory(sessionKeys)
+            else -> AppServicesApp.Factory(sessionKeys, proxies[name].orEmpty())
+          },
+        )
       }
     }
 

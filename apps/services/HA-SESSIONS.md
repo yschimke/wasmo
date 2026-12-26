@@ -1,5 +1,8 @@
 # Private HA sessions (staged; no deployment)
 
+The code for this is now in Terrazzo's repository and runs only for the `terrazzo` install; see
+[apps/terrazzo](../terrazzo/README.md). The protocol, keys and saved data below are unchanged.
+
 The owner chose **owner-supplied public HTTPS origins** and deferred all public cards. This stage
 adds private HA custody to the generic supported-app factory. It does not add public card pages,
 HA states, background jobs or object-store writes. `publish` remains false.
