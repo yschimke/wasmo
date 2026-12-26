@@ -6,9 +6,12 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** First key encrypts, all configured keys decrypt, allowing a staged lazy rotation. */
+/**
+ * First key encrypts, all configured keys decrypt, allowing a staged lazy rotation. Each kind of
+ * secret is sealed under its own purpose, so one ciphertext can't stand in for another.
+ */
 class SessionKeys private constructor(private val keys: Map<String, SecretKeySpec>) {
-  internal fun seal(context: String, value: String, purpose: String = HA_PURPOSE): String {
+  fun seal(context: String, value: String, purpose: String): String {
     val nonce = ByteArray(12).also { SecureRandom().nextBytes(it) }
     val (id, key) = keys.entries.first()
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -19,9 +22,9 @@ class SessionKeys private constructor(private val keys: Map<String, SecretKeySpe
   }
 
   /** True if [value] was sealed with the key [seal] uses now. */
-  internal fun isActive(value: String): Boolean = value.substringBefore('.') == keys.keys.first()
+  fun isActive(value: String): Boolean = value.substringBefore('.') == keys.keys.first()
 
-  internal fun open(context: String, value: String, purpose: String = HA_PURPOSE): String {
+  fun open(context: String, value: String, purpose: String): String {
     val parts = value.split('.')
     require(parts.size == 3)
     val key = requireNotNull(keys[parts[0]])
@@ -34,9 +37,6 @@ class SessionKeys private constructor(private val keys: Map<String, SecretKeySpe
   }
 
   companion object {
-    // Each custody kind seals under its own purpose, so one ciphertext can't stand in for another.
-    private const val HA_PURPOSE = "wasmo-ha-session-v1"
-
     fun parse(value: String?): SessionKeys? {
       if (value.isNullOrBlank()) return null
       // Configuration errors never include the operator's value in the exception.

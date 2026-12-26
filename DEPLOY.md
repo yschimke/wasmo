@@ -35,6 +35,8 @@ particular deployment — the public URL, secrets and DNS name are all supplied 
   registers shared owner settings services for an operator-approved list of installed apps. The default is empty; other apps and deployments are unchanged.
   This is a temporary bridge until Wasmo can execute third-party app components. See
   [the staged implementation](apps/services/README.md). It does not package browser assets.
+  The `terrazzo` install runs [Terrazzo's own backend](apps/terrazzo/README.md), compiled from a pinned
+  commit of its repository (the `submodules/homeassistant-remotecompose` submodule).
   `WASMO_APP_PROXIES=cadence=https://api.example.com,…` approves origins that an install's manifest
   declares as [web proxies](apps/services/WEB-PROXY.md); the default approves none.
 
